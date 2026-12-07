@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fd04e51fa2d5bff4cb716bafdfdc5b7e, type: 3}
+  m_Name: GameContentCatalog
+  m_EditorClassIdentifier: 
+  _editions:
+  - {fileID: 11400000, guid: ee1ec90bcd28408caeebc3816f60959b, type: 2}
+  - {fileID: 11400000, guid: 7a0e4e6bbabe43d7bec1c8feee3d32bb, type: 2}
+  _regions:
+  - {fileID: 11400000, guid: b4d929013be14e7386766710ad6cb57e, type: 2}
+  - {fileID: 11400000, guid: 923431243143f4944be28ef776233c56, type: 2}
+  _packs: []
+  _defaultRegionId: base.northreach

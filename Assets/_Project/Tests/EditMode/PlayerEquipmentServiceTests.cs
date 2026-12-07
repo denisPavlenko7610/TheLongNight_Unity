@@ -86,7 +86,7 @@ namespace TLN.Tests.EditMode
 				InventoryService inventory = new(config);
 				using PlayerEquipmentService equipment = new(inventory);
 				GameSaveService saves = new(repository, session, inventory, null, null,
-					new PlacementService(null), catalog, null, null, equipment);
+					new PlacementService(null), catalog, null, null, equipment, null, null);
 				session.RequestLoadGame(1);
 				Assert.IsTrue(saves.LoadActiveSlotIfRequested());
 				Assert.IsTrue(equipment.IsEquipped(clothing));

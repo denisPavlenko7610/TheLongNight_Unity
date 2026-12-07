@@ -26,6 +26,18 @@ namespace TLN.Gameplay.Wildlife
         private const string FurNameFragment = "fur";
         private const string HairNameFragment = "hair";
         private const int MaxNavMeshAttempts = 12;
+        private const float StuckSecondsBeforeGivingUp = 1.5f;
+        private const float StuckVelocitySqrThreshold = 0.01f;
+        private const float ArrivalMargin = 0.2f;
+        private const float RestMinFactor = 0.6f;
+        private const float RestMaxFactor = 1.4f;
+        private const float RabbitHopSpeedFactor = 0.7f;
+        private const float RabbitHopMinDistance = 1.5f;
+        private const float RabbitHopMaxDistance = 4f;
+        private const float WolfMinWanderDistance = 5f;
+        private const float AttackTurnDegreesPerSecond = 540f;
+        private const float MinLocomotionAnimSpeed = 0.45f;
+        private const float MaxLocomotionAnimSpeed = 1.5f;
 
         [Header("Definition")]
         [SerializeField][Required] private AnimalDefinition _definition;
@@ -55,6 +67,8 @@ namespace TLN.Gameplay.Wildlife
         private float _nextChaseTime;
         private float _nextAnimationTime;
         private float _attackAnimationLockUntil;
+        private bool _hasWanderTarget;
+        private float _stuckSeconds;
 
         private bool _isDead;
 		private Transform _playerTransform;
@@ -241,34 +255,153 @@ namespace TLN.Gameplay.Wildlife
                 return;
             }
 
-            if (currentTime < _nextDecisionTime)
-            {
-                return;
-            }
-
-            _nextDecisionTime =
-                currentTime + _definition.DecisionInterval;
-
             if (_agent == null || !_agent.enabled || !_agent.isOnNavMesh)
             {
                 return;
             }
 
-            if (_agent.hasPath &&
-                _agent.remainingDistance > RemainingDistanceThreshold)
+            if (currentTime < _nextDecisionTime)
             {
+                // Resting between walks: stand still like a real animal would.
                 return;
             }
 
-            Vector3 targetPosition =
-                FindRandomNavMeshPoint(
-                    _homePosition,
-                    _definition.WanderRadius);
+            if (_hasWanderTarget)
+            {
+                if (!HasFinishedWanderMove())
+                {
+                    return;
+                }
 
+                // Arrived: stop, then rest for a while before choosing the next spot.
+                _hasWanderTarget = false;
+                _stuckSeconds = 0f;
+
+                if (_agent.hasPath)
+                {
+                    _agent.ResetPath();
+                }
+
+                ApplyState(AnimalStateId.Idle);
+                _nextDecisionTime = currentTime + GetRestSeconds();
+                return;
+            }
+
+            Vector3 targetPosition = PickWanderTarget();
+
+            ResumeAgent();
             ApplyState(AnimalStateId.Wander);
 
-            _agent.speed = _definition.WalkSpeed;
+            _agent.speed = GetWanderSpeed();
+            _hasWanderTarget = true;
+            _stuckSeconds = 0f;
             _agent.SetDestination(targetPosition);
+        }
+
+        private bool HasFinishedWanderMove()
+        {
+            if (_agent.pathPending)
+            {
+                return false;
+            }
+
+            if (!_agent.hasPath)
+            {
+                return true;
+            }
+
+            // stoppingDistance can be larger than the old fixed threshold, in which case the
+            // agent halts before "remainingDistance <= threshold" ever becomes true.
+            float arrivalDistance = Mathf.Max(
+                RemainingDistanceThreshold,
+                _agent.stoppingDistance + ArrivalMargin);
+
+            if (_agent.remainingDistance <= arrivalDistance)
+            {
+                return true;
+            }
+
+            // Blocked or stopped for some reason: do not wait forever.
+            if (_agent.velocity.sqrMagnitude < StuckVelocitySqrThreshold)
+            {
+                _stuckSeconds += UnityEngine.Time.deltaTime;
+                return _stuckSeconds >= StuckSecondsBeforeGivingUp;
+            }
+
+            _stuckSeconds = 0f;
+            return false;
+        }
+
+        private float GetRestSeconds()
+        {
+            return _definition.DecisionInterval * UnityEngine.Random.Range(RestMinFactor, RestMaxFactor);
+        }
+
+        private float GetWanderSpeed()
+        {
+            // Rabbits have no walk clip: they hop, so calm wandering is a relaxed hop, not a crawl.
+            return _definition.Species == AnimalSpeciesId.Rabbit
+                ? _definition.RunSpeed * RabbitHopSpeedFactor
+                : _definition.WalkSpeed;
+        }
+
+        private Vector3 PickWanderTarget()
+        {
+            if (_definition.Species == AnimalSpeciesId.Rabbit)
+            {
+                return FindRabbitHopPoint();
+            }
+
+            for (int i = 0; i < MaxNavMeshAttempts; i++)
+            {
+                Vector3 candidate = FindRandomNavMeshPoint(_homePosition, _definition.WanderRadius);
+                Vector3 delta = candidate - transform.position;
+                delta.y = 0f;
+
+                if (delta.sqrMagnitude >= WolfMinWanderDistance * WolfMinWanderDistance)
+                {
+                    return candidate;
+                }
+            }
+
+            return FindRandomNavMeshPoint(_homePosition, _definition.WanderRadius);
+        }
+
+        private Vector3 FindRabbitHopPoint()
+        {
+            for (int i = 0; i < MaxNavMeshAttempts; i++)
+            {
+                Vector2 circle = UnityEngine.Random.insideUnitCircle.normalized;
+                float distance = UnityEngine.Random.Range(RabbitHopMinDistance, RabbitHopMaxDistance);
+                Vector3 direction = new Vector3(circle.x, 0f, circle.y);
+                Vector3 candidate = transform.position + direction * distance;
+
+                Vector3 fromHome = candidate - _homePosition;
+                fromHome.y = 0f;
+
+                if (fromHome.sqrMagnitude > _definition.WanderRadius * _definition.WanderRadius)
+                {
+                    // Too far from the burrow: hop back towards it instead.
+                    Vector3 towardsHome = _homePosition - transform.position;
+                    towardsHome.y = 0f;
+                    candidate = transform.position + towardsHome.normalized * distance;
+                }
+
+                if (NavMesh.SamplePosition(candidate, out NavMeshHit hit, RabbitHopMaxDistance, NavMesh.AllAreas))
+                {
+                    return hit.position;
+                }
+            }
+
+            return transform.position;
+        }
+
+        private void ResumeAgent()
+        {
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh && _agent.isStopped)
+            {
+                _agent.isStopped = false;
+            }
         }
 
         private void FleeFrom(Vector3 threatPosition)
@@ -291,6 +424,8 @@ namespace TLN.Gameplay.Wildlife
                 return;
             }
 
+            ResumeAgent();
+            _hasWanderTarget = false;
             ApplyState(AnimalStateId.Flee);
             _agent.speed = _definition.RunSpeed;
 
@@ -357,6 +492,8 @@ namespace TLN.Gameplay.Wildlife
                 return;
             }
 
+            ResumeAgent();
+            _hasWanderTarget = false;
             ApplyState(state);
 
             _agent.speed = speed;
@@ -390,6 +527,7 @@ namespace TLN.Gameplay.Wildlife
                 _agent.isStopped = true;
             }
 
+            _hasWanderTarget = false;
             ApplyState(AnimalStateId.Idle);
         }
 
@@ -557,7 +695,11 @@ namespace TLN.Gameplay.Wildlife
                 return;
             }
 
-            transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+            Quaternion targetRotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                AttackTurnDegreesPerSecond * UnityEngine.Time.deltaTime);
         }
 
         private void RefreshAnimationIfNeeded(float currentTime)
@@ -588,6 +730,32 @@ namespace TLN.Gameplay.Wildlife
                 );
 
             _animationController.ApplyMovementState(_state, isMoving);
+            _animationController.SetLocomotionSpeed(GetLocomotionAnimationSpeed(isMoving));
+        }
+
+        // Scales the locomotion clip to the real speed of the agent so feet do not slide:
+        // a creature walking slowly plays its gait slowly, one at full sprint plays it at full rate.
+        private float GetLocomotionAnimationSpeed(bool isMoving)
+        {
+            if (!isMoving || _definition == null || _agent == null)
+            {
+                return 1f;
+            }
+
+            bool usesRunClip =
+                _state == AnimalStateId.Flee ||
+                _state == AnimalStateId.Chase ||
+                _definition.Species == AnimalSpeciesId.Rabbit;
+
+            float referenceSpeed = usesRunClip ? _definition.RunSpeed : _definition.WalkSpeed;
+
+            if (referenceSpeed <= 0.01f)
+            {
+                return 1f;
+            }
+
+            float ratio = _agent.velocity.magnitude / referenceSpeed;
+            return Mathf.Clamp(ratio, MinLocomotionAnimSpeed, MaxLocomotionAnimSpeed);
         }
 
         private void ApplyDefinitionToAgent()

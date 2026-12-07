@@ -16,6 +16,10 @@ namespace TLN.Gameplay.Saves
 		private readonly Dictionary<string, WorldEntitySaveData> _cachedEntities = new();
 		private readonly HashSet<string> _capturedSceneNames = new();
 
+		// Entities whose prefab this build cannot create (e.g. DLC). They stay in the cache and are
+		// written back on every save instead of being dropped as "stale".
+		private readonly HashSet<string> _unresolvedEntityIds = new();
+
 		public void CaptureScene(Scene scene)
 		{
 			if (!scene.IsValid() || !scene.isLoaded)
@@ -24,7 +28,7 @@ namespace TLN.Gameplay.Saves
 			List<string> staleIds = new();
 			foreach (var pair in _cachedEntities)
 			{
-				if (pair.Value.sceneName == scene.name)
+				if (pair.Value.sceneName == scene.name && !_unresolvedEntityIds.Contains(pair.Key))
 					staleIds.Add(pair.Key);
 			}
 			foreach (string id in staleIds)
@@ -117,6 +121,7 @@ namespace TLN.Gameplay.Saves
 			_destroyedSceneEntityIds.Clear();
 			_cachedEntities.Clear();
 			_capturedSceneNames.Clear();
+			_unresolvedEntityIds.Clear();
 			if (worldData.capturedSceneNames != null)
 				_capturedSceneNames.UnionWith(worldData.capturedSceneNames);
 			if (worldData.entities != null)
@@ -198,7 +203,8 @@ namespace TLN.Gameplay.Saves
 
 			if (!_prefabCatalog.TryGetPrefab(data.prefabId, out GameObject prefab))
 			{
-				TLNLogger.LogWarning($"Cannot restore world entity. Unknown prefab id: {data.prefabId}");
+				TLNLogger.LogWarning($"Cannot restore world entity. Unknown prefab id: {data.prefabId}. It is kept in the save.");
+				_unresolvedEntityIds.Add(data.id);
 				return false;
 			}
 

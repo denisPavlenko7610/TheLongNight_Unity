@@ -1,23 +1,25 @@
 {
-    "name": "EditModeTests",
-    "rootNamespace": "",
-    "references": [
-        "GUID:0e3a5145647a73342b8d7a4d11bd1f60",
-        "GUID:0acc523941302664db1f4e527237feb3",
-        "GUID:27619889b8ba8c24980f49ee34dbb44a",
-        "TLN.Application",
-        "TLN.Core",
-        "TLN.Infrastructure"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "EditModeTests",
+  "rootNamespace": "",
+  "references": [
+    "GUID:0e3a5145647a73342b8d7a4d11bd1f60",
+    "GUID:0acc523941302664db1f4e527237feb3",
+    "GUID:27619889b8ba8c24980f49ee34dbb44a",
+    "TLN.Application",
+    "TLN.Editor",
+    "TLN.Core",
+    "TLN.Infrastructure",
+    "TLN.UI"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

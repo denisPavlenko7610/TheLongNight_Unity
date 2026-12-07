@@ -2,7 +2,7 @@ using TLN.Application.GameStates;
 using TLN.Gameplay.Weather;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.Rendering.Universal;
 using VContainer;
 
 namespace TLN.Gameplay.DayNight
@@ -15,6 +15,13 @@ namespace TLN.Gameplay.DayNight
 		private const float StormDesaturation = 0.65f;
 		private const float StormFogScale = 0.18f;
 
+		// HDRP stored sun intensity in lux and relied on a fixed EV. URP uses plain light intensity,
+		// so lux is scaled down (8000 lux ~= 1.2) and exposure is applied only as a relative EV shift.
+		private const float LuxToIntensity = 1f / 6500f;
+		private const float ReferenceExposure = 8.2f;
+		private const float FogDensityScale = 1.5f;
+		private const float EnvironmentRefreshInterval = 1f;
+
 		[SerializeField] private Light _sunLight;
 		[SerializeField] private Volume _skyVolume;
 
@@ -23,12 +30,11 @@ namespace TLN.Gameplay.DayNight
 		private IGameStateMachine _gameStateMachine;
 		private IWeatherService _weatherService;
 
-		private Exposure _exposure;
+		private ExposureVolume _exposure;
 		private ColorAdjustments _colorAdjustments;
-		private PhysicallyBasedSky _physicallyBasedSky;
-		private Fog _fog;
+		private Material _skyMaterial;
+		private float _environmentTimer;
 
-		private HDAdditionalLightData _sunLightData;
 		private bool _isInitialized;
 		private bool _lastShadowsEnabled;
 
@@ -59,16 +65,24 @@ namespace TLN.Gameplay.DayNight
 
 			if (_sunLight != null)
 			{
-				_sunLightData = _sunLight.GetComponent<HDAdditionalLightData>();
+				RenderSettings.sun = _sunLight;
 			}
+
+			if (RenderSettings.skybox != null)
+			{
+				_skyMaterial = new Material(RenderSettings.skybox) { name = "DayNightSky (Runtime)" };
+				RenderSettings.skybox = _skyMaterial;
+			}
+
+			RenderSettings.ambientMode = AmbientMode.Skybox;
+			RenderSettings.fog = true;
+			RenderSettings.fogMode = FogMode.Exponential;
 
 			if (_skyVolume != null && _skyVolume.profile != null)
 			{
 				VolumeProfile profile = _skyVolume.profile;
 				profile.TryGet(out _exposure);
 				profile.TryGet(out _colorAdjustments);
-				profile.TryGet(out _physicallyBasedSky);
-				profile.TryGet(out _fog);
 
 				SetupVolumeOverrides();
 			}
@@ -81,7 +95,7 @@ namespace TLN.Gameplay.DayNight
 			if (_exposure != null)
 			{
 				_exposure.mode.overrideState = true;
-				_exposure.mode.value = ExposureMode.Fixed;
+				_exposure.mode.value = ExposureVolume.Mode.Fixed;
 				_exposure.fixedExposure.overrideState = true;
 			}
 
@@ -89,20 +103,13 @@ namespace TLN.Gameplay.DayNight
 			{
 				_colorAdjustments.colorFilter.overrideState = true;
 			}
+		}
 
-			if (_physicallyBasedSky != null)
+		private void OnDestroy()
+		{
+			if (_skyMaterial != null)
 			{
-				_physicallyBasedSky.horizonTint.overrideState = true;
-				_physicallyBasedSky.zenithTint.overrideState = true;
-				_physicallyBasedSky.groundTint.overrideState = true;
-			}
-
-			if (_fog != null)
-			{
-				_fog.enabled.overrideState = true;
-				_fog.enabled.value = true;
-				_fog.color.overrideState = true;
-				_fog.meanFreePath.overrideState = true;
+				Destroy(_skyMaterial);
 			}
 		}
 
@@ -136,7 +143,7 @@ namespace TLN.Gameplay.DayNight
 
 			ApplySun(
 				Color.Lerp(currentPhase.SunColor, nextPhase.SunColor, t),
-				Mathf.Lerp(currentPhase.SunIntensity, nextPhase.SunIntensity, t) * Mathf.Lerp(1f, StormSunScale, storm),
+				Mathf.Lerp(currentPhase.SunIntensity, nextPhase.SunIntensity, t) * LuxToIntensity * Mathf.Lerp(1f, StormSunScale, storm),
 				Mathf.Lerp(currentPhase.SunShadowStrength, nextPhase.SunShadowStrength, t) * Mathf.Lerp(1f, StormShadowScale, storm)
 			);
 
@@ -150,6 +157,20 @@ namespace TLN.Gameplay.DayNight
 				Desaturate(Color.Lerp(currentPhase.FogColor, nextPhase.FogColor, t), storm * StormDesaturation),
 				Mathf.Lerp(currentPhase.FogMeanFreePath, nextPhase.FogMeanFreePath, t) * Mathf.Lerp(1f, StormFogScale, storm)
 			);
+
+			RefreshEnvironment();
+		}
+
+		private void RefreshEnvironment()
+		{
+			_environmentTimer += UnityEngine.Time.deltaTime;
+			if (_environmentTimer < EnvironmentRefreshInterval)
+			{
+				return;
+			}
+
+			_environmentTimer = 0f;
+			DynamicGI.UpdateEnvironment();
 		}
 
 		private static Color Desaturate(Color color, float amount)
@@ -174,11 +195,6 @@ namespace TLN.Gameplay.DayNight
 				0f
 			);
 
-			if (_sunLightData == null)
-			{
-				return;
-			}
-
 			bool shadowsEnabled = shadowStrength > ShadowThreshold;
 			if (_lastShadowsEnabled == shadowsEnabled)
 			{
@@ -186,7 +202,7 @@ namespace TLN.Gameplay.DayNight
 			}
 
 			_lastShadowsEnabled = shadowsEnabled;
-			_sunLightData.EnableShadows(shadowsEnabled);
+			_sunLight.shadows = shadowsEnabled ? LightShadows.Soft : LightShadows.None;
 		}
 
 		private void ApplyExposure(float exposureValue)
@@ -196,7 +212,7 @@ namespace TLN.Gameplay.DayNight
 				return;
 			}
 
-			_exposure.fixedExposure.value = exposureValue;
+			_exposure.fixedExposure.value = ReferenceExposure - exposureValue;
 		}
 
 		private void ApplyColorFilter(Color colorFilter)
@@ -216,25 +232,19 @@ namespace TLN.Gameplay.DayNight
 
 		private void ApplySky(Color skyTint, Color groundTint)
 		{
-			if (_physicallyBasedSky == null)
+			if (_skyMaterial == null)
 			{
 				return;
 			}
 
-			_physicallyBasedSky.horizonTint.value = skyTint;
-			_physicallyBasedSky.zenithTint.value = skyTint;
-			_physicallyBasedSky.groundTint.value = groundTint;
+			_skyMaterial.SetColor("_SkyTint", skyTint);
+			_skyMaterial.SetColor("_GroundColor", groundTint);
 		}
 
 		private void ApplyFog(Color fogColor, float meanFreePath)
 		{
-			if (_fog == null)
-			{
-				return;
-			}
-
-			_fog.color.value = fogColor;
-			_fog.meanFreePath.value = meanFreePath;
+			RenderSettings.fogColor = fogColor;
+			RenderSettings.fogDensity = FogDensityScale / Mathf.Max(1f, meanFreePath);
 		}
 
 		private PhaseSettings GetCurrentPhaseSettings()

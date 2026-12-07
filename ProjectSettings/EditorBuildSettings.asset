@@ -23,9 +23,36 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Project/Scenes/World/World_RailDepot.unity
     guid: b4a3cd2a39e3fbd458a7ea8e791509e7
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/World_Northreach.unity
+    guid: c2f064dc332ca3d40a23aa7e6be1b666
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_valley.unity
+    guid: 50ba2bd7d5e313241ac82d5a4cc9ab94
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_wolfhollow.unity
+    guid: 4d6a0808d29713d4ba9db29aa21f2f42
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_gooselake.unity
+    guid: 246932eaa736f6e4b92b961b72dc6089
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_frozenshore.unity
+    guid: c14062fa9e758fd40b139003c07e0613
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_kedrovy.unity
+    guid: 44738b2c6caa43746a12ce3b8a6c3c7d
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_coalcut.unity
+    guid: 4c3459d532c0c2f40b6461cf872d35d2
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_radiopass.unity
+    guid: 8d55c27967a1f3b40adae24ec60b1f91
+  - enabled: 1
+    path: Assets/_Project/Scenes/World/Northreach/World_Northreach_deadridge.unity
+    guid: ed42bb7a0a5ed484bbdaf99e39fd5278
   m_configObjects:
     com.unity.addressableassets: {fileID: 11400000, guid: 4ad4180dd7499244db565085d07e5955, type: 2}
-    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 99f9c9493070a9d4c979a8fec7c5a8d3, type: 2}
     com.unity.input.settings: {fileID: 11400000, guid: 9e7be553448fa2546aea5752021cbcf7, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 35845fe01580c41289b024647b1d1c53, type: 3}
     com.unity.localization.settings: {fileID: 11400000, guid: a53432ce7b253a04ebe4c9bc2cbdd576, type: 2}

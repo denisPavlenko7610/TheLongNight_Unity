@@ -6,29 +6,32 @@ using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
-public sealed class MainMenuLifetimeScope : LifetimeScope
+namespace TLN.Bootstrap
 {
-	[SerializeField, Required] private MainMenuView _mainMenuView;
-	[SerializeField, Required] private AudioPlayer _musicPlayer;
-
-	protected override void Configure(IContainerBuilder builder)
+	public sealed class MainMenuLifetimeScope : LifetimeScope
 	{
-		RegisterSceneComponentIfPresent(builder, _mainMenuView, nameof(_mainMenuView));
-		RegisterSceneComponentIfPresent(builder, _musicPlayer, nameof(_musicPlayer));
-	}
+		[SerializeField, Required] private MainMenuView _mainMenuView;
+		[SerializeField, Required] private AudioPlayer _musicPlayer;
 
-	private static void RegisterSceneComponentIfPresent<T>(
-		IContainerBuilder builder,
-		T component,
-		string componentName
-	) where T : Component
-	{
-		if (component == null)
+		protected override void Configure(IContainerBuilder builder)
 		{
-			TLNLogger.LogWarning($"{componentName} is missing in MainMenuLifetimeScope.");
-			return;
+			RegisterSceneComponentIfPresent(builder, _mainMenuView, nameof(_mainMenuView));
+			RegisterSceneComponentIfPresent(builder, _musicPlayer, nameof(_musicPlayer));
 		}
 
-		builder.RegisterComponent(component);
+		private static void RegisterSceneComponentIfPresent<T>(
+			IContainerBuilder builder,
+			T component,
+			string componentName
+		) where T : Component
+		{
+			if (component == null)
+			{
+				TLNLogger.LogWarning($"{componentName} is missing in MainMenuLifetimeScope.");
+				return;
+			}
+
+			builder.RegisterComponent(component);
+		}
 	}
 }

@@ -1,19 +1,24 @@
 Shader "TLN/VFX/SnowParticle"
 {
+    // Soft, hand-painted style snow in the spirit of The Long Dark:
+    // round feathered flakes that stretch into streaks when the wind is strong
+    // and pick up the colour of the world light (dark & blue at night).
     Properties
     {
         _Color("Tint", Color) = (1, 1, 1, 1)
-        _Softness("Softness", Range(0, 1)) = 0.5
-        _SparkleIntensity("Sparkle", Range(0, 1)) = 0.3
+        _Softness("Softness", Range(0, 1)) = 0.6
+        _SparkleIntensity("Sparkle (unused)", Range(0, 1)) = 0
         _DepthFade("Depth Fade", Range(0, 1)) = 0.4
-        _FadeDistance("Fade Distance", Range(10, 120)) = 45
+        _FadeDistance("Fade Distance", Range(8, 120)) = 18
+        _LightTint("Light Tint", Color) = (1, 1, 1, 1)
+        _StreakLength("Streak Length", Range(0, 8)) = 3
     }
 
     SubShader
     {
         Tags
         {
-            "RenderPipeline" = "HDRenderPipeline" "Queue" = "Transparent" "RenderType" = "Transparent"
+            "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "RenderType" = "Transparent"
         }
         Cull Off
         ZWrite Off
@@ -24,17 +29,15 @@ Shader "TLN/VFX/SnowParticle"
             Name "Forward"
             Tags
             {
-                "LightMode" = "Forward"
+                "LightMode" = "UniversalForward"
             }
 
             HLSLPROGRAM
             #pragma vertex Vertex
             #pragma fragment Fragment
             #pragma target 4.5
-            #pragma multi_compile_instancing
 
-            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-            #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             struct Particle
             {
@@ -47,7 +50,8 @@ Shader "TLN/VFX/SnowParticle"
             StructuredBuffer<Particle> _SnowParticles;
 
             float4 _Color;
-            float _Softness, _SparkleIntensity, _DepthFade, _FadeDistance, _TimeGlobal;
+            float4 _LightTint;
+            float _Softness, _DepthFade, _FadeDistance, _StreakLength;
 
             float Hash(float s)
             {
@@ -66,90 +70,53 @@ Shader "TLN/VFX/SnowParticle"
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
                 float alpha : TEXCOORD1;
-                float sparkle : TEXCOORD2;
-                float depth : TEXCOORD3;
             };
-
-            float SnowflakeShape(float2 uv)
-            {
-                float dist = length(uv);
-                // Soft round core dominates; a hint of structure on larger flakes.
-                float circle = 1.0 - smoothstep(0.35, 1.0, dist);
-
-                float angle = atan2(uv.y, uv.x);
-                float armPattern = cos(angle * 6.0);
-                float armRadial = 1.0 - smoothstep(0.0, 0.55, dist);
-                float arms = max(0, armPattern) * armRadial;
-
-                return saturate(circle * 0.85 + arms * 0.15);
-            }
 
             Varyings Vertex(Attributes input)
             {
                 Varyings output;
-                uint id = input.instanceID;
+                Particle particle = _SnowParticles[input.instanceID];
 
-                Particle particle;
-                if (id < 0xFFFFFFFF) particle = _SnowParticles[id];
-                else particle = (Particle)0;
-
-                float3 particleRWS = GetCameraRelativePositionWS(particle.position);
                 float3 toCamera = _WorldSpaceCameraPos.xyz - particle.position;
-                float distanceSqr = max(dot(toCamera, toCamera), 0.0001);
+                float dist = max(length(toCamera), 0.0001);
 
-                float4x4 viewMatrix = GetWorldToViewMatrix();
-                float3 right = normalize(viewMatrix[0].xyz);
-                float3 up = normalize(viewMatrix[1].xyz);
+                float3 right = normalize(UNITY_MATRIX_V[0].xyz);
+                float3 up = normalize(UNITY_MATRIX_V[1].xyz);
+
+                // Motion in the view plane -> stretch the quad along it (wind streaks).
+                float3 velView = mul((float3x3)UNITY_MATRIX_V, particle.velocity);
+                float planeSpeed = length(velView.xy);
+                float2 axis = planeSpeed > 0.0001 ? velView.xy / planeSpeed : float2(0, -1);
+                float2 perp = float2(-axis.y, axis.x);
+                float stretch = 1.0 + saturate((planeSpeed - 1.0) / 4.0) * _StreakLength;
+
+                float2 q = input.vertex.xy;
+                float2 offset = perp * q.x + axis * q.y * stretch;
 
                 float halfSize = particle.size * 0.5;
-                float3 worldPos = particleRWS + right * input.vertex.x * halfSize + up * input.vertex.y * halfSize;
-
+                float3 worldPos = particle.position + (right * offset.x + up * offset.y) * halfSize;
                 output.positionCS = TransformWorldToHClip(worldPos);
+                output.uv = input.uv;
 
-                float rot = Hash(particle.seed + 10.0) * 6.2832;
-                float cr = cos(rot), sr = sin(rot);
-                float2 uvCentered = input.uv - 0.5;
-                output.uv = float2(
-                    uvCentered.x * cr - uvCentered.y * sr,
-                    uvCentered.x * sr + uvCentered.y * cr
-                ) + 0.5;
-
-                float sparkle = 0.0;
-                if (_SparkleIntensity > 0) {
-                    float twinkle = sin(
-                        _TimeGlobal * (1.5 + Hash(particle.seed + 0.5) * 3.0) + Hash(particle.seed + 1.0) * 6.28
-                    ) * 0.5 + 0.5;
-                    sparkle = twinkle * Hash(particle.seed) * _SparkleIntensity;
-                }
-                output.sparkle = sparkle;
-
-                float distanceToCamera = sqrt(distanceSqr);
-                float distFade = saturate(1.0 - distanceToCamera / max(_FadeDistance, 1.0));
-                output.alpha = saturate(distFade * (0.6 + Hash(particle.seed) * 0.4));
-                output.depth = distanceToCamera;
-
+                // Never pop at the edge of the volume, never blot out the lens up close.
+                float farFade = 1.0 - smoothstep(0.55, 1.0, dist / max(_FadeDistance, 1.0));
+                float nearFade = smoothstep(0.35, 1.6, dist);
+                float variation = 0.55 + Hash(particle.seed) * 0.45;
+                output.alpha = farFade * nearFade * variation;
                 return output;
             }
 
             float4 Fragment(Varyings input) : SV_Target
             {
-                float2 uvCentered = input.uv * 2.0 - 1.0;
-                float shape = SnowflakeShape(uvCentered);
-                float softEdge = smoothstep(0.0, _Softness, shape);
+                float2 p = input.uv * 2.0 - 1.0;
+                float d = saturate(length(p));
+                float falloff = lerp(3.2, 1.1, _Softness);
+                float shape = pow(1.0 - d, falloff);
+                shape = shape * shape * (3.0 - 2.0 * shape);
 
-                float3 color = _Color.rgb * (0.5 + 0.5 * softEdge);
-
-                if (_SparkleIntensity > 0) {
-                    float centerBright = 1.0 - length(uvCentered);
-                    float sparkle = input.sparkle * saturate(centerBright * 3.0);
-                    color += sparkle * 0.8;
-                }
-
-                float alpha = softEdge * input.alpha;
-                float depthFade = saturate(1.0 - input.depth / max(_FadeDistance * 1.6, 1.0));
-                alpha *= lerp(1.0, depthFade, _DepthFade);
-
-                return float4(color, saturate(alpha));
+                float alpha = saturate(shape * input.alpha * _Color.a * 0.85);
+                float3 color = _Color.rgb * _LightTint.rgb;
+                return float4(color, alpha);
             }
             ENDHLSL
         }

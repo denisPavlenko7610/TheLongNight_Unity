@@ -251,6 +251,14 @@ MonoBehaviour:
     m_Key: save.slot_empty
     m_Metadata:
       m_Items: []
+  - m_Id: 7700000000001
+    m_Key: save.slot_corrupted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7700000000002
+    m_Key: save.slot_newer_version
+    m_Metadata:
+      m_Items: []
   - m_Id: 30510952242496
     m_Key: save.loaded
     m_Metadata:
@@ -605,6 +613,166 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 32687359026118659
     m_Key: location.spawn_camp
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139174999068672
+    m_Key: location.nr.spawn_camp
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120576
+    m_Key: location.nr.farmstead
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120577
+    m_Key: location.nr.forester_hut
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120578
+    m_Key: location.nr.hunter_lodge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120579
+    m_Key: location.nr.rail_depot
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120580
+    m_Key: location.nr.logging_camp
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120581
+    m_Key: location.nr.trapper_cabin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120582
+    m_Key: location.nr.wolf_den
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120583
+    m_Key: location.nr.west_tunnel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120584
+    m_Key: location.nr.fisherman_camp
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120585
+    m_Key: location.nr.lake_resort
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120586
+    m_Key: location.nr.fire_tower
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120587
+    m_Key: location.nr.old_dam
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120588
+    m_Key: location.nr.kedrovy_town
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120589
+    m_Key: location.nr.gas_station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120590
+    m_Key: location.nr.mine_yard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120591
+    m_Key: location.nr.quarry_pit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120592
+    m_Key: location.nr.east_tunnel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120593
+    m_Key: location.nr.avalanche_pass
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120594
+    m_Key: location.nr.fishing_village
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120595
+    m_Key: location.nr.lighthouse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120596
+    m_Key: location.nr.cannery
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120597
+    m_Key: location.nr.shipwreck
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120598
+    m_Key: location.nr.radio_station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120599
+    m_Key: location.nr.mountain_hut
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120600
+    m_Key: location.nr.plane_crash
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120601
+    m_Key: location.nr.ice_cave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120602
+    m_Key: location.nr.weather_station
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120603
+    m_Key: region.nr.valley
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120604
+    m_Key: region.nr.wolfhollow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120605
+    m_Key: region.nr.gooselake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120606
+    m_Key: region.nr.frozenshore
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120607
+    m_Key: region.nr.kedrovy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120608
+    m_Key: region.nr.coalcut
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120609
+    m_Key: region.nr.radiopass
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120610
+    m_Key: region.nr.deadridge
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120611
+    m_Key: region.nr.dlc1.fartaiga
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120612
+    m_Key: region.nr.dlc2.icerange
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120613
+    m_Key: region.nr.dlc3.westwaste
+    m_Metadata:
+      m_Items: []
+  - m_Id: 59139175108120614
+    m_Key: region.nr.world
     m_Metadata:
       m_Items: []
   m_Metadata:

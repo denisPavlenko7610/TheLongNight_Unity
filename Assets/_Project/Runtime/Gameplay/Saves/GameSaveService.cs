@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TLN.Application.Editions;
 using TLN.Application.Localization;
 using TLN.Application.Notifications;
 using TLN.Application.Saves;
@@ -27,6 +28,14 @@ namespace TLN.Gameplay.Saves
 		private readonly INotificationService _notificationService;
 		private readonly WorldSaveRegistry _worldSaveRegistry;
 		private readonly IPlayerEquipmentService _equipmentService;
+		private readonly ISceneLoader _sceneLoader;
+		private readonly IGameEditionService _editionService;
+
+		// Content this build cannot resolve (e.g. DLC items). Kept so that saving does not erase it.
+		private readonly List<InventoryItemSaveData> _unresolvedInventoryItems = new();
+		private readonly List<string> _unresolvedEquippedItemIds = new();
+		// Until restore succeeds, a checkpoint could replace an existing slot with a partially restored world.
+		private bool _restoreFailed;
 
 		public bool CanSaveManually => false;
 
@@ -40,7 +49,9 @@ namespace TLN.Gameplay.Saves
 			ItemCatalog itemCatalog,
 			INotificationService notificationService,
 			WorldSaveRegistry worldSaveRegistry,
-			IPlayerEquipmentService equipmentService
+			IPlayerEquipmentService equipmentService,
+			ISceneLoader sceneLoader,
+			IGameEditionService editionService
 		)
 		{
 			_saveRepository = saveRepository;
@@ -53,6 +64,8 @@ namespace TLN.Gameplay.Saves
 			_notificationService = notificationService;
 			_worldSaveRegistry = worldSaveRegistry;
 			_equipmentService = equipmentService;
+			_sceneLoader = sceneLoader;
+			_editionService = editionService;
 		}
 
 		public async Awaitable<bool> SaveManual()
@@ -69,6 +82,11 @@ namespace TLN.Gameplay.Saves
 
 		public async Awaitable<bool> SaveCheckpoint(SaveTrigger trigger)
 		{
+			if (_restoreFailed || _saveSessionService.ShouldLoadActiveSlot || _sceneLoader?.IsLoading == true)
+			{
+				return false;
+			}
+
 			GameSaveData data = CreateSaveData(trigger);
 			_saveRepository.PrepareForBackgroundAccess();
 
@@ -93,24 +111,36 @@ namespace TLN.Gameplay.Saves
 
 		public bool LoadActiveSlotIfRequested()
 		{
-			if (!_saveSessionService.ShouldLoadActiveSlot)
+			if (_saveSessionService.RequestedSlotId is not int slotId)
 			{
 				return false;
 			}
 
-			int slotId = _saveSessionService.ActiveSlotId;
-			GameSaveData data = _saveRepository.Load(slotId);
-
-			_saveSessionService.ConsumeLoadRequest();
-
-			if (data == null)
+			_restoreFailed = true;
+			try
 			{
-				_notificationService?.Show(Loc.SlotEmpty(slotId));
+				if (!_saveRepository.TryLoad(slotId, out GameSaveData data, out SaveLoadStatus status))
+				{
+					_notificationService?.Show(
+						status == SaveLoadStatus.Corrupted ? Loc.SlotCorrupted(slotId)
+						: status == SaveLoadStatus.NewerThanGame ? Loc.SlotNewerVersion(slotId)
+						: Loc.SlotEmpty(slotId)
+					);
 
-				return false;
+					return false;
+				}
+
+				ApplySaveData(data);
+				_saveSessionService.CompleteLoadRequest();
+				_restoreFailed = false;
 			}
-
-			ApplySaveData(data);
+			finally
+			{
+				if (_restoreFailed)
+				{
+					_saveSessionService.ConsumeLoadRequest();
+				}
+			}
 
 			_notificationService?.Show(Loc.Loaded);
 
@@ -125,7 +155,10 @@ namespace TLN.Gameplay.Saves
 				slotId = _saveSessionService.ActiveSlotId,
 				savedAtUtc = DateTime.UtcNow.ToString("O"),
 				sceneName = SceneNames.World,
-				saveReason = trigger.ToString()
+				saveReason = trigger.ToString(),
+				regionId = _sceneLoader?.ActiveRegionId ?? string.Empty,
+				edition = _editionService?.Edition.ToString() ?? string.Empty,
+				gameVersion = UnityEngine.Application.version
 			};
 
 			CapturePlayer(data.player);
@@ -134,6 +167,7 @@ namespace TLN.Gameplay.Saves
 			CaptureInventory(data.inventory);
 			foreach (ClothingItemDefinition item in _equipmentService.EquippedItems)
 				data.equippedItemIds.Add(item.Id);
+			data.equippedItemIds.AddRange(_unresolvedEquippedItemIds);
 			_worldSaveRegistry?.Capture(data.world);
 
 			return data;
@@ -219,6 +253,19 @@ namespace TLN.Gameplay.Saves
 					}
 				);
 			}
+
+			for (int i = 0; i < _unresolvedInventoryItems.Count; i++)
+			{
+				InventoryItemSaveData unresolved = _unresolvedInventoryItems[i];
+
+				data.items.Add(
+					new InventoryItemSaveData
+					{
+						itemId = unresolved.itemId,
+						amount = unresolved.amount
+					}
+				);
+			}
 		}
 
 		private void ApplySaveData(GameSaveData data)
@@ -227,6 +274,9 @@ namespace TLN.Gameplay.Saves
 			{
 				return;
 			}
+
+			_unresolvedInventoryItems.Clear();
+			_unresolvedEquippedItemIds.Clear();
 
 			ApplyPlayer(data.player);
 			ApplyTime(data.time);
@@ -237,8 +287,15 @@ namespace TLN.Gameplay.Saves
 			{
 				foreach (string id in data.equippedItemIds)
 				{
-					if (_itemCatalog.TryGetItem(id, out ItemDefinition item) && item is ClothingItemDefinition clothing)
-						equipment.Add(clothing);
+					if (_itemCatalog.TryGetItem(id, out ItemDefinition item))
+					{
+						if (item is ClothingItemDefinition clothing)
+							equipment.Add(clothing);
+					}
+					else if (!string.IsNullOrWhiteSpace(id))
+					{
+						_unresolvedEquippedItemIds.Add(id);
+					}
 				}
 			}
 			_equipmentService.RestoreEquipment(equipment);
@@ -318,7 +375,8 @@ namespace TLN.Gameplay.Saves
 
 					if (!_itemCatalog.TryGetItem(savedItem.itemId, out ItemDefinition definition))
 					{
-						TLNLogger.LogWarning($"Cannot restore item. Unknown id: {savedItem.itemId}");
+						TLNLogger.LogWarning($"Cannot restore item. Unknown id: {savedItem.itemId}. It is kept in the save.");
+						_unresolvedInventoryItems.Add(savedItem);
 
 						continue;
 					}

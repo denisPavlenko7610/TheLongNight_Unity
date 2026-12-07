@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using TLN.Application.Audio;
-using TLN.Gameplay.Feedback;
+using TLN.Application.Feedback;
 using UnityEngine;
 using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;

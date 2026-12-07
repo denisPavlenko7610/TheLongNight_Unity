@@ -122,6 +122,11 @@ namespace TLN.UI.Pause
 				return;
 			}
 
+			if (_sceneLoader.IsLoading || _saveSessionService.ShouldLoadActiveSlot)
+			{
+				return;
+			}
+
 			_saveSessionService.RequestLoadGame(slotId);
 			await _sceneLoader.LoadWorld();
 		}

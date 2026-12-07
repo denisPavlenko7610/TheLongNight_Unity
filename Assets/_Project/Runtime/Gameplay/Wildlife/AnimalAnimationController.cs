@@ -83,6 +83,14 @@ namespace TLN.Gameplay.Wildlife
             }
         }
 
+        public void SetLocomotionSpeed(float speed)
+        {
+            if (_animator != null)
+            {
+                _animator.speed = speed;
+            }
+        }
+
         public void PlayAttack()
         {
             ResetMovementState();

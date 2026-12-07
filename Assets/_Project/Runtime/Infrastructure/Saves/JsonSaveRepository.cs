@@ -55,42 +55,132 @@ namespace TLN.Infrastructure.Saves
 
 		public GameSaveData Load(int slotId)
 		{
+			return TryLoad(slotId, out GameSaveData data, out _) ? data : null;
+		}
+
+		public bool TryLoad(int slotId, out GameSaveData data, out SaveLoadStatus status)
+		{
 			lock (_ioLock)
 			{
+				data = null;
+
 				if (!IsValidSlot(slotId))
 				{
-					return null;
+					status = SaveLoadStatus.Missing;
+					return false;
 				}
 
 				string path = GetSlotPath(slotId);
+				LoadAttempt primary = LoadFile(path);
 
-				return LoadFile(path) ?? LoadFile(path + ".bak");
+				// A save from a newer game version is never replaced by an older backup:
+				// the next checkpoint would overwrite the newer data.
+				if (primary.Status == SaveLoadStatus.NewerThanGame)
+				{
+					status = SaveLoadStatus.NewerThanGame;
+					return false;
+				}
+
+				if (primary.Data != null)
+				{
+					data = primary.Data;
+					status = primary.Status;
+					return true;
+				}
+
+				LoadAttempt backup = LoadFile(path + ".bak");
+
+				if (backup.Data != null)
+				{
+					data = backup.Data;
+					status = backup.Status;
+					return true;
+				}
+
+				status = backup.Status == SaveLoadStatus.NewerThanGame
+					? SaveLoadStatus.NewerThanGame
+					: primary.Status == SaveLoadStatus.Corrupted || backup.Status == SaveLoadStatus.Corrupted
+						? SaveLoadStatus.Corrupted
+						: SaveLoadStatus.Missing;
+
+				return false;
 			}
 		}
 
-		private static GameSaveData LoadFile(string path)
+		private static LoadAttempt LoadFile(string path)
 		{
 			if (!File.Exists(path))
-				return null;
+			{
+				return new LoadAttempt(null, SaveLoadStatus.Missing);
+			}
 
 			try
 			{
 				string json = File.ReadAllText(path);
+
 				if (string.IsNullOrWhiteSpace(json))
 				{
-					return null;
+					return new LoadAttempt(null, SaveLoadStatus.Corrupted);
 				}
 
 				GameSaveData data = JsonConvert.DeserializeObject<GameSaveData>(json, SerializerSettings);
-				data?.NormalizeAfterLoad();
 
-				return data;
+				if (data == null)
+				{
+					QuarantineCorruptFile(path);
+					return new LoadAttempt(null, SaveLoadStatus.Corrupted);
+				}
+
+				if (data.version > GameSaveData.CurrentVersion)
+				{
+					TLNLogger.LogError(
+						$"Save file {path} has data version {data.version}, " +
+						$"but this game supports up to {GameSaveData.CurrentVersion}. The file is left untouched."
+					);
+
+					return new LoadAttempt(null, SaveLoadStatus.NewerThanGame);
+				}
+
+				data.NormalizeAfterLoad();
+
+				return new LoadAttempt(data, SaveLoadStatus.Loaded);
 			}
 			catch (Exception exception)
 			{
 				TLNLogger.LogError($"Failed to load save file {path}. {exception}");
+				QuarantineCorruptFile(path);
 
-				return null;
+				return new LoadAttempt(null, SaveLoadStatus.Corrupted);
+			}
+		}
+
+		/// <summary>Copies an unreadable save aside once, so a later save cannot destroy the evidence.</summary>
+		private static void QuarantineCorruptFile(string path)
+		{
+			try
+			{
+				string corruptPath = path + ".corrupt";
+
+				if (!File.Exists(corruptPath))
+				{
+					File.Copy(path, corruptPath, false);
+				}
+			}
+			catch (Exception exception)
+			{
+				TLNLogger.LogWarning($"Could not preserve unreadable save file: {path}. {exception}");
+			}
+		}
+
+		private readonly struct LoadAttempt
+		{
+			public GameSaveData Data { get; }
+			public SaveLoadStatus Status { get; }
+
+			public LoadAttempt(GameSaveData data, SaveLoadStatus status)
+			{
+				Data = data;
+				Status = status;
 			}
 		}
 

@@ -24,17 +24,10 @@ namespace TLN.UI.MainMenu
 
 		private VisualElement _root;
 		private VisualElement _navigationPanel;
-		private VisualElement _singlePlayerPanel;
 		private VisualElement _settingsPanel;
 
-		private Label _modeLabel;
-		private Label _singlePlayerTitleLabel;
-		private Label _singlePlayerDescriptionLabel;
-
-		private Button _singlePlayerButton;
 		private Button _newGameButton;
 		private Button _loadGameButton;
-		private Button _singlePlayerBackButton;
 		private Button _optionsButton;
 		private Button _quitButton;
 
@@ -70,15 +63,9 @@ namespace TLN.UI.MainMenu
 				.rootVisualElement;
 
 			_navigationPanel = _root.RequiredQ<VisualElement>("main-menu-navigation-panel");
-			_singlePlayerPanel = _root.RequiredQ<VisualElement>("main-menu-single-player-panel");
 			_settingsPanel = _root.RequiredQ<VisualElement>("main-menu-settings-panel");
-			_modeLabel = _root.RequiredQ<Label>("main-menu-mode-label");
-			_singlePlayerTitleLabel = _root.RequiredQ<Label>("single-player-title-label");
-			_singlePlayerDescriptionLabel = _root.RequiredQ<Label>("single-player-description-label");
-			_singlePlayerButton = _root.RequiredQ<Button>("single-player-button");
 			_newGameButton = _root.RequiredQ<Button>("new-game-button");
 			_loadGameButton = _root.RequiredQ<Button>("load-game-button");
-			_singlePlayerBackButton = _root.RequiredQ<Button>("single-player-back-button");
 			_optionsButton = _root.RequiredQ<Button>("options-button");
 			_quitButton = _root.RequiredQ<Button>("quit-button");
 
@@ -131,10 +118,8 @@ namespace TLN.UI.MainMenu
 
 		private void SubscribeToUI()
 		{
-			_singlePlayerButton.clicked += OnSinglePlayerClicked;
 			_newGameButton.clicked += OnNewGameClicked;
 			_loadGameButton.clicked += OnLoadGameClicked;
-			_singlePlayerBackButton.clicked += ShowNavigationPanel;
 			_optionsButton.clicked += OnOptionsClicked;
 			_quitButton.clicked += OnQuitClicked;
 			LocaleCodes.LocaleChanged += RefreshLocalizedText;
@@ -144,11 +129,6 @@ namespace TLN.UI.MainMenu
 		{
 			LocaleCodes.LocaleChanged -= RefreshLocalizedText;
 
-			if (_singlePlayerButton != null)
-			{
-				_singlePlayerButton.clicked -= OnSinglePlayerClicked;
-			}
-
 			if (_newGameButton != null)
 			{
 				_newGameButton.clicked -= OnNewGameClicked;
@@ -157,11 +137,6 @@ namespace TLN.UI.MainMenu
 			if (_loadGameButton != null)
 			{
 				_loadGameButton.clicked -= OnLoadGameClicked;
-			}
-
-			if (_singlePlayerBackButton != null)
-			{
-				_singlePlayerBackButton.clicked -= ShowNavigationPanel;
 			}
 
 			if (_optionsButton != null)
@@ -177,15 +152,10 @@ namespace TLN.UI.MainMenu
 
 		private void RefreshLocalizedText()
 		{
-			_modeLabel.text = Loc.MainMenuMode;
-			_singlePlayerButton.text = Loc.MainMenuSinglePlayer;
 			_newGameButton.text = Loc.MainMenuNewGame;
 			_loadGameButton.text = Loc.MainMenuLoadGame;
 			_optionsButton.text = Loc.MainMenuOptions;
 			_quitButton.text = Loc.MainMenuQuit;
-			_singlePlayerTitleLabel.text = Loc.MainMenuSinglePlayer;
-			_singlePlayerDescriptionLabel.text = Loc.MainMenuSinglePlayerDescription;
-			_singlePlayerBackButton.text = Loc.SettingsBack;
 		}
 
 		private void RefreshLoadGameButton()
@@ -213,15 +183,6 @@ namespace TLN.UI.MainMenu
 		private void ShowNavigationPanel()
 		{
 			_navigationPanel.SetVisible(true);
-			_singlePlayerPanel.SetVisible(false);
-			_settingsPanel.SetVisible(false);
-			_saveSlotsPanel?.Hide();
-		}
-
-		private void ShowSinglePlayerPanel()
-		{
-			_navigationPanel.SetVisible(false);
-			_singlePlayerPanel.SetVisible(true);
 			_settingsPanel.SetVisible(false);
 			_saveSlotsPanel?.Hide();
 		}
@@ -229,7 +190,6 @@ namespace TLN.UI.MainMenu
 		private void ShowSettingsPanel()
 		{
 			_navigationPanel.SetVisible(false);
-			_singlePlayerPanel.SetVisible(false);
 			_settingsPanel.SetVisible(true);
 		}
 
@@ -245,11 +205,6 @@ namespace TLN.UI.MainMenu
 				_settingsService,
 				ShowNavigationPanel
 			);
-		}
-
-		private void OnSinglePlayerClicked()
-		{
-			ShowSinglePlayerPanel();
 		}
 
 		private void OnOptionsClicked()
@@ -275,7 +230,6 @@ namespace TLN.UI.MainMenu
 			}
 
 			_navigationPanel.SetVisible(false);
-			_singlePlayerPanel.SetVisible(false);
 			_settingsPanel.SetVisible(false);
 			_saveSlotsPanel.ShowNewGame();
 		}
@@ -288,7 +242,6 @@ namespace TLN.UI.MainMenu
 			}
 
 			_navigationPanel.SetVisible(false);
-			_singlePlayerPanel.SetVisible(false);
 			_settingsPanel.SetVisible(false);
 			_saveSlotsPanel.ShowLoadGame();
 		}
@@ -309,10 +262,15 @@ namespace TLN.UI.MainMenu
 				return;
 			}
 
+			if (_sceneLoader.IsLoading)
+			{
+				return;
+			}
+
 			UnityEngine.Cursor.visible = false;
-			_saveRepository?.Delete(slotId);
 			_saveSessionService.StartNewGame(slotId);
 			await _sceneLoader.LoadWorld();
+			RestoreCursorIfLoadWasRefused();
 		}
 
 		private async void OnLoadGameSlotSelected(int slotId)
@@ -329,9 +287,27 @@ namespace TLN.UI.MainMenu
 				return;
 			}
 
+			if (_sceneLoader.IsLoading)
+			{
+				return;
+			}
+
 			UnityEngine.Cursor.visible = false;
 			_saveSessionService.RequestLoadGame(slotId);
 			await _sceneLoader.LoadWorld();
+			RestoreCursorIfLoadWasRefused();
+		}
+
+		/// <summary>
+		/// A refused load (unavailable region, save from a newer game) leaves the menu open.
+		/// Without a cursor the menu could not be used any more.
+		/// </summary>
+		private void RestoreCursorIfLoadWasRefused()
+		{
+			if (this != null && _sceneLoader != null && !_sceneLoader.LastRegionLoadResult.IsSuccess)
+			{
+				UnityEngine.Cursor.visible = true;
+			}
 		}
 
 		private void OnQuitClicked()

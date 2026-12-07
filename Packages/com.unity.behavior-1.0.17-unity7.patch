@@ -1,0 +1,60 @@
+diff --git a/Authoring/Asset/Models/EventNodeModel.cs b/Authoring/Asset/Models/EventNodeModel.cs
+index 55d6d5c..02b55ac 100644
+--- a/Authoring/Asset/Models/EventNodeModel.cs
++++ b/Authoring/Asset/Models/EventNodeModel.cs
+@@ -17,18 +17,18 @@ namespace Unity.Behavior
+         {
+             get
+             {
+-                var field = Fields.FirstOrDefault(field => field.FieldName == ChannelFieldName);
+-                if (field == null)
++                var channelField = Fields.FirstOrDefault(candidate => candidate.FieldName == ChannelFieldName);
++                if (channelField == null)
+                 {
+                     return null;
+                 }
+-                if (field.LinkedVariable != null)
++                if (channelField.LinkedVariable != null)
+                 {
+-                    return field.LinkedVariable.Type;
++                    return channelField.LinkedVariable.Type;
+                 }
+-                if (field.LocalValue?.ObjectValue != null)
++                if (channelField.LocalValue?.ObjectValue != null)
+                 {
+-                    return field.LocalValue.ObjectValue.GetType();
++                    return channelField.LocalValue.ObjectValue.GetType();
+                 }
+                 return null;
+             }
+diff --git a/Authoring/Asset/Models/SubgraphNodeModel.cs b/Authoring/Asset/Models/SubgraphNodeModel.cs
+index 4e62c2c..14934ba 100644
+--- a/Authoring/Asset/Models/SubgraphNodeModel.cs
++++ b/Authoring/Asset/Models/SubgraphNodeModel.cs
+@@ -49,8 +49,8 @@ namespace Unity.Behavior
+ 
+         public BehaviorBlackboardAuthoringAsset RequiredBlackboard => GetBlackboardAsset();
+ 
+-        internal FieldModel SubgraphField => Fields.FirstOrDefault(field => field.FieldName == k_SubgraphFieldName);
+-        internal FieldModel BlackboardAssetField => Fields.FirstOrDefault(field => field.FieldName == k_BlackboardFieldName);
++        internal FieldModel SubgraphField => Fields.FirstOrDefault(candidate => candidate.FieldName == k_SubgraphFieldName);
++        internal FieldModel BlackboardAssetField => Fields.FirstOrDefault(candidate => candidate.FieldName == k_BlackboardFieldName);
+ 
+         [SerializeReference]
+         internal List<FieldModel> m_StoryFields = new();
+diff --git a/Authoring/UI/AssetEditor/Nodes/ReflectionElement.cs b/Authoring/UI/AssetEditor/Nodes/ReflectionElement.cs
+index 88a2437..cb950c5 100644
+--- a/Authoring/UI/AssetEditor/Nodes/ReflectionElement.cs
++++ b/Authoring/UI/AssetEditor/Nodes/ReflectionElement.cs
+@@ -13,9 +13,9 @@ namespace Unity.Behavior
+             {
+                 foreach (VisualElement child in Children())
+                 {
+-                    if (child is BaseLinkField field)
++                    if (child is BaseLinkField linkField)
+                     {
+-                        field.Model = value;
++                        linkField.Model = value;
+                     }
+                 }
+             }

@@ -1,252 +1,61 @@
-using Assign;
 using TLN.Application.GameStates;
-using TLN.Application.Notifications;
-using TLN.Application.Saves;
-using TLN.Application.Scenes;
 using TLN.Core.Logging;
-using TLN.Gameplay.Placement;
-using TLN.Gameplay.Player;
-using TLN.Gameplay.Survival;
-using TLN.Gameplay.Time;
-using TLN.Gameplay.Wildlife;
-using TLN.Gameplay.World.Streaming;
 using TLN.UI;
-using UnityEngine;
-using VContainer;
+using VContainer.Unity;
 
-namespace TLN.Gameplay.World
+namespace TLN.Bootstrap
 {
-	public sealed class WorldEntryPoint : MonoBehaviour
+	/// <summary>
+	/// Starts the World scene in a fixed order: UI → player → save restore → Playing state.
+	/// </summary>
+	public sealed class WorldEntryPoint : IStartable
 	{
-		[SerializeField] [Assign(Mode.Scene)] private WorldUIRoot _uiRoot;
-		[SerializeField] [Assign(Mode.Scene)] private PlayerRoot _playerPrefab;
-		[SerializeField] [Assign(Mode.Scene)] private Transform _spawnPoint;
+		private readonly WorldUIRoot _uiRoot;
+		private readonly WorldUIBinder _uiBinder;
+		private readonly WorldPlayerSpawner _playerSpawner;
+		private readonly WorldSaveRestoreFlow _saveRestoreFlow;
+		private readonly IGameStateMachine _gameStateMachine;
 
-		private IGameStateMachine _gameStateMachine;
-		private INotificationService _notificationService;
-		private PlacementService _placementService;
-		private IGameTimeService _gameTimeService;
-		private ISurvivalService _survivalService;
-		private IPlayerFactory _playerFactory;
-		private IGameSaveService _gameSaveService;
-		private WildlifeTargetService _wildlifeTargetService;
-		private RandomWorldSpawnerSet _randomWorldSpawnerSet;
-		private ILocationTitleService _locationTitleService;
-		private WorldStreamingController _worldStreamingController;
-
-		private ISceneLoader _sceneLoader;
-		private bool _isConstructed;
-		private bool _saveFlowStarted;
-
-		[Inject]
-		public void Construct(
-			IGameStateMachine gameStateMachine,
-			INotificationService notificationService,
-			PlacementService placementService,
-			IGameTimeService gameTimeService,
-			ISurvivalService survivalService,
-			IPlayerFactory playerFactory,
-			IGameSaveService gameSaveService,
-			WildlifeTargetService wildlifeTargetService,
-			RandomWorldSpawnerSet randomWorldSpawnerSet,
-			ILocationTitleService locationTitleService,
-			WorldStreamingController worldStreamingController,
-			ISceneLoader sceneLoader
+		public WorldEntryPoint(
+			WorldUIRoot uiRoot,
+			WorldUIBinder uiBinder,
+			WorldPlayerSpawner playerSpawner,
+			WorldSaveRestoreFlow saveRestoreFlow,
+			IGameStateMachine gameStateMachine
 		)
 		{
+			_uiRoot = uiRoot;
+			_uiBinder = uiBinder;
+			_playerSpawner = playerSpawner;
+			_saveRestoreFlow = saveRestoreFlow;
 			_gameStateMachine = gameStateMachine;
-			_notificationService = notificationService;
-			_placementService = placementService;
-			_gameTimeService = gameTimeService;
-			_survivalService = survivalService;
-			_playerFactory = playerFactory;
-			_gameSaveService = gameSaveService;
-			_wildlifeTargetService = wildlifeTargetService;
-			_randomWorldSpawnerSet = randomWorldSpawnerSet;
-			_locationTitleService = locationTitleService;
-			_worldStreamingController = worldStreamingController;
-			_sceneLoader = sceneLoader;
-			_isConstructed = true;
 		}
 
-		private void Start()
+		public void Start()
 		{
-			if (!ValidateRequiredReferences())
-			{
-				enabled = false;
-				return;
-			}
-
-			ConstructHUD();
-			ConstructGameOverView();
-
-			SpawnPlayer();
-			TryBeginSaveFlow();
-			EnsureGameplayState();
-		}
-
-		/// <summary>
-		/// Save restore must wait until every KeepLoaded streamed location exists,
-		/// otherwise saved sub-scene entities (containers, campfires) are missing.
-		/// </summary>
-		private void TryBeginSaveFlow()
-		{
-			if (_saveFlowStarted)
-			{
-				return;
-			}
-
-			if (_worldStreamingController == null || _worldStreamingController.AllKeepLoadedLoaded)
-			{
-				BeginSaveFlow();
-				return;
-			}
-
-			_worldStreamingController.KeepLoadedScenesReady += OnKeepLoadedScenesReady;
-		}
-
-		private void OnKeepLoadedScenesReady()
-		{
-			if (_worldStreamingController != null)
-			{
-				_worldStreamingController.KeepLoadedScenesReady -= OnKeepLoadedScenesReady;
-			}
-
-			BeginSaveFlow();
-		}
-
-		private void BeginSaveFlow()
-		{
-			if (_saveFlowStarted)
-			{
-				return;
-			}
-
-			_saveFlowStarted = true;
-
-			bool wasSaveLoaded = LoadRequestedSaveIfNeeded();
-			SpawnRandomWorldObjects(wasSaveLoaded);
-		}
-
-		private void ConstructHUD()
-		{
-			_notificationService?.SetView(_uiRoot.HUD);
-			_uiRoot.HUD.Construct(_survivalService, _gameTimeService, _locationTitleService);
-		}
-
-		private void ConstructGameOverView()
-		{
-			TLN.UI.GameOver.GameOverView gameOverView =
-				_uiRoot.HUD.GetComponent<TLN.UI.GameOver.GameOverView>();
-
-			gameOverView?.Construct(_gameStateMachine, _sceneLoader, _gameTimeService);
-		}
-
-		private bool LoadRequestedSaveIfNeeded()
-		{
-			return _gameSaveService != null && _gameSaveService.LoadActiveSlotIfRequested();
-		}
-
-		private void SpawnRandomWorldObjects(bool wasSaveLoaded)
-		{
-			_randomWorldSpawnerSet?.TrySpawnForWorldStart(wasSaveLoaded);
-		}
-
-		private void SpawnPlayer()
-		{
-			PlayerRoot playerInstance = _playerFactory.CreatePlayer(_playerPrefab, _spawnPoint);
-
-			_placementService.SetPlayerRoot(playerInstance);
-			_wildlifeTargetService.SetPlayerRoot(playerInstance);
-		}
-
-		private void EnsureGameplayState()
-		{
-			if (_gameStateMachine == null)
-			{
-				return;
-			}
-
-			if (_gameStateMachine.IsCurrent(GameStateId.Playing))
-			{
-				return;
-			}
-
-			_gameStateMachine.Enter(GameStateId.Playing);
-		}
-
-		private bool ValidateRequiredReferences()
-		{
-			if (!_isConstructed)
-			{
-				TLNLogger.LogError(
-					"WorldEntryPoint was not injected. Start from the Boot scene or check WorldLifetimeScope configuration.",
-					this
-				);
-				return false;
-			}
-
-			if (_uiRoot == null)
-			{
-				TLNLogger.LogError("WorldUIRoot is required.");
-				return false;
-			}
-
 			if (!_uiRoot.HasAllRequiredReferences())
 			{
-				TLNLogger.LogError("Some UI references in WorldUIRoot are missing.");
-				return false;
+				TLNLogger.LogError("Some UI references in WorldUIRoot are missing.", _uiRoot);
+				return;
 			}
 
-			if (_notificationService == null)
+			_uiBinder.Bind();
+
+			if (!_playerSpawner.TrySpawn())
 			{
-				TLNLogger.LogError("NotificationService is required.", this);
-				return false;
+				return;
 			}
 
-			if (_gameTimeService == null)
+			_saveRestoreFlow.Begin();
+			EnterPlayingState();
+		}
+
+		private void EnterPlayingState()
+		{
+			if (!_gameStateMachine.IsCurrent(GameStateId.Playing))
 			{
-				TLNLogger.LogError("GameTimeService is required.", this);
-				return false;
+				_gameStateMachine.Enter(GameStateId.Playing);
 			}
-
-			if (_survivalService == null)
-			{
-				TLNLogger.LogError("SurvivalService is required.", this);
-				return false;
-			}
-
-			if (_playerFactory == null)
-			{
-				TLNLogger.LogError("PlayerFactory is required.", this);
-				return false;
-			}
-
-			if (_placementService == null)
-			{
-				TLNLogger.LogError("PlacementService is required.", this);
-				return false;
-			}
-
-			if (_wildlifeTargetService == null)
-			{
-				TLNLogger.LogError("WildlifeTargetService is required.", this);
-				return false;
-			}
-
-			if (_playerPrefab == null)
-			{
-				TLNLogger.LogError("PlayerPrefab is required.");
-				return false;
-			}
-
-			if (_spawnPoint == null)
-			{
-				TLNLogger.LogError("Player spawn point is required.");
-				return false;
-			}
-
-			return true;
 		}
 	}
 }

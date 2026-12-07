@@ -12,21 +12,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4edc3d061c091684fbb1b942e3941865, type: 3}
   m_Name: SnowConfig
   m_EditorClassIdentifier: TLN.Gameplay::TLN.Gameplay.Weather.SnowConfig
-  _maxParticles: 12000
-  _radius: 36
-  _height: 32
-  _fallDepth: 8
+  _maxParticles: 24000
+  _radius: 17
+  _height: 15
+  _fallDepth: 4
   _gravity: 0.7
   _windInfluence: 0.75
   _turbulence: 1.05
   _snowColor: {r: 0.92, g: 0.94, b: 1, a: 1}
-  _minSize: 0.006
-  _maxSize: 0.028
-  _softness: 0.68
-  _sparkleIntensity: 0.18
-  _fadeDistance: 35
+  _minSize: 0.03
+  _maxSize: 0.11
+  _softness: 0.75
+  _sparkleIntensity: 0
+  _fadeDistance: 18
   _fallSpeedMin: 0.55
   _fallSpeedMax: 1.5
   _swayAmplitude: 0.3
   _swayFrequency: 0.8
-  _windSpeedMax: 2.4
+  _windSpeedMax: 5

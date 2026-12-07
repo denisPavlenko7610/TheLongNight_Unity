@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
-using TLN.Gameplay.Feedback;
+using TLN.Application.Feedback;
 using UnityEditor;
 using UnityEngine;
 

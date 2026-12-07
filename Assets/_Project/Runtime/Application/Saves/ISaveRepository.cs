@@ -11,6 +11,9 @@ namespace TLN.Application.Saves
 		void PrepareForBackgroundAccess();
 
 		GameSaveData Load(int slotId);
+
+		/// <summary>Like Load, but reports why a slot could not be loaded.</summary>
+		bool TryLoad(int slotId, out GameSaveData data, out SaveLoadStatus status);
 		void Save(GameSaveData data);
 	}
 }

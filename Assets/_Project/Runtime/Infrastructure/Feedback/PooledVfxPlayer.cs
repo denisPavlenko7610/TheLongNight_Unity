@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using TLN.Core.Logging;
-using TLN.Gameplay.Feedback;
+using TLN.Application.Feedback;
 using UnityEngine;
 using UnityEngine.Pool;
 using Object = UnityEngine.Object;

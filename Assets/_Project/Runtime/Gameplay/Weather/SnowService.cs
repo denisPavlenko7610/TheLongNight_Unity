@@ -123,6 +123,13 @@ namespace TLN.Gameplay.Weather
 		private static readonly int PropTimeGlobal = Shader.PropertyToID("_TimeGlobal");
 		private static readonly int PropDepthFade = Shader.PropertyToID("_DepthFade");
 		private static readonly int PropFadeDistance = Shader.PropertyToID("_FadeDistance");
+		private static readonly int PropLightTint = Shader.PropertyToID("_LightTint");
+
+		private static readonly Color NightFloorTint = new Color(0.07f, 0.09f, 0.15f, 1f);
+		private const float SunTintWeight = 0.55f;
+		private const float MaxLightTint = 1.1f;
+		private readonly Vector3[] _probeDirections = { Vector3.up };
+		private readonly Color[] _probeColors = new Color[1];
 
 		public float Intensity
 		{
@@ -336,6 +343,7 @@ namespace TLN.Gameplay.Weather
 			_computeShader.Dispatch(_kernelIndex, Mathf.CeilToInt(activeCount / (float)ComputeThreadGroupSize), 1, 1);
 
 			_mpb.SetFloat(PropTimeGlobal, currentTime);
+			_mpb.SetColor(PropLightTint, ComputeLightTint().gamma);
 
 			UpdateArgsBuffer(activeCount);
 			Graphics.DrawMeshInstancedIndirect(
@@ -349,6 +357,28 @@ namespace TLN.Gameplay.Weather
 				ShadowCastingMode.Off,
 				false
 			);
+		}
+
+		// Flakes take the colour of the world light: bright and warm in daylight,
+		// dim and blue at night, so they never glow like sparks in the dark.
+		private Color ComputeLightTint()
+		{
+			RenderSettings.ambientProbe.Evaluate(_probeDirections, _probeColors);
+			Color tint = _probeColors[0];
+
+			Light sun = RenderSettings.sun;
+			if (sun && sun.enabled && sun.intensity > 0f)
+			{
+				Color sunLinear = sun.color.linear * (sun.intensity * SunTintWeight);
+				tint += sunLinear;
+			}
+
+			Color floor = NightFloorTint.linear;
+			tint.r = Mathf.Clamp(Mathf.Max(tint.r, floor.r), 0f, MaxLightTint);
+			tint.g = Mathf.Clamp(Mathf.Max(tint.g, floor.g), 0f, MaxLightTint);
+			tint.b = Mathf.Clamp(Mathf.Max(tint.b, floor.b), 0f, MaxLightTint);
+			tint.a = 1f;
+			return tint;
 		}
 
 		private bool TryResolveFollowTarget(bool force)

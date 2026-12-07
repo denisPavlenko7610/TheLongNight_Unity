@@ -45,8 +45,10 @@ ExportedObj/
 .consulo/
 .cursor/
 *.csproj
+*.gen.props
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -68,6 +70,7 @@ ExportedObj/
 sysinfo.txt
 
 # Builds
+/Builds/
 *.apk
 *.aab
 *.unitypackage
@@ -91,3 +94,14 @@ crashlytics-build.properties
 /[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers.meta
 .zcode
 Assets/Screenshots
+.mcp.json
+
+# Steam: a local test file next to the exe must never be committed or shipped (480 is the Steam test app)
+steam_appid.txt
+
+# Unity Test Runner temporary scenes
+/[Aa]ssets/InitTestScene*.unity*
+
+# Editor/MCP screenshots
+/[Aa]ssets/Screenshots/
+/[Aa]ssets/Screenshots.meta

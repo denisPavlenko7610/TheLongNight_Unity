@@ -122,6 +122,8 @@ namespace TLN.Application.Localization
 		public static string SnowNotBurning => gameplay("campfire.snow_not_burning");
 		public static string SlotFormat(params object[] args) => ui("save.slot_format", args);
 		public static string SlotEmpty(params object[] args) => ui("save.slot_empty", args);
+		public static string SlotCorrupted(params object[] args) => ui("save.slot_corrupted", args);
+		public static string SlotNewerVersion(params object[] args) => ui("save.slot_newer_version", args);
 		public static string OverwriteLabel(params object[] args) => ui("save.overwrite_label", args);
 		public static string DetailsFormat(params object[] args) => ui("save.details_format", args);
 		public static string DetailsFormatWithDate(params object[] args) => ui("save.details_format_with_date", args);

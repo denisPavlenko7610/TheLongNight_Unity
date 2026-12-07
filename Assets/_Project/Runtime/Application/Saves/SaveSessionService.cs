@@ -10,7 +10,8 @@ namespace TLN.Application.Saves
 
 		public int ActiveSlotId { get; private set; } = DefaultSlotId;
 
-		public bool ShouldLoadActiveSlot { get; private set; }
+		public int? RequestedSlotId { get; private set; }
+		public bool ShouldLoadActiveSlot => RequestedSlotId.HasValue;
 
 		public SaveSessionService(ISaveRepository saveRepository)
 		{
@@ -25,18 +26,26 @@ namespace TLN.Application.Saves
 		public void StartNewGame(int slotId)
 		{
 			ActiveSlotId = ValidateSlot(slotId);
-			ShouldLoadActiveSlot = false;
+			ConsumeLoadRequest();
 		}
 
 		public void RequestLoadGame(int slotId)
 		{
-			ActiveSlotId = ValidateSlot(slotId);
-			ShouldLoadActiveSlot = true;
+			RequestedSlotId = ValidateSlot(slotId);
 		}
 
 		public void ConsumeLoadRequest()
 		{
-			ShouldLoadActiveSlot = false;
+			RequestedSlotId = null;
+		}
+
+		public void CompleteLoadRequest()
+		{
+			if (RequestedSlotId is int slotId)
+			{
+				ActiveSlotId = slotId;
+				ConsumeLoadRequest();
+			}
 		}
 
 		private int ValidateSlot(int slotId)

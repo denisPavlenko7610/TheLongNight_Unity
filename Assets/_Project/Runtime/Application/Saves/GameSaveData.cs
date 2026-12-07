@@ -15,6 +15,11 @@ namespace TLN.Application.Saves
 		public string sceneName;
 		public string saveReason;
 
+		// Added with the edition system. Empty means the default region (saves made before it existed).
+		public string regionId;
+		public string edition;
+		public string gameVersion;
+
 		public WorldSaveData world = new WorldSaveData();
 		public PlayerSaveData player = new PlayerSaveData();
 		public GameTimeSaveData time = new GameTimeSaveData();
@@ -32,6 +37,9 @@ namespace TLN.Application.Saves
 			savedAtUtc ??= string.Empty;
 			sceneName ??= string.Empty;
 			saveReason ??= string.Empty;
+			regionId ??= string.Empty;
+			edition ??= string.Empty;
+			gameVersion ??= string.Empty;
 
 			world ??= new WorldSaveData();
 			player ??= new PlayerSaveData();

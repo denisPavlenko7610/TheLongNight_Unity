@@ -1,4 +1,5 @@
 using System;
+using TLN.Application.Editions;
 using TLN.Application.Feedback;
 using TLN.Gameplay.Inventory;
 using TLN.Gameplay.Items;
@@ -21,6 +22,7 @@ namespace TLN.Gameplay.Cheats
 		private readonly IInventoryService _inventoryService;
 		private readonly ItemCatalog _itemCatalog;
 		private readonly IFeedbackService _feedbackService;
+		private readonly IGameEditionService _editionService;
 
 		private RuntimeCheatOverlay _overlay;
 
@@ -29,7 +31,8 @@ namespace TLN.Gameplay.Cheats
 			ISurvivalService survivalService,
 			IInventoryService inventoryService,
 			ItemCatalog itemCatalog,
-			IFeedbackService feedbackService
+			IFeedbackService feedbackService,
+			IGameEditionService editionService
 		)
 		{
 			_timeService = timeService;
@@ -37,10 +40,20 @@ namespace TLN.Gameplay.Cheats
 			_inventoryService = inventoryService;
 			_itemCatalog = itemCatalog;
 			_feedbackService = feedbackService;
+			_editionService = editionService;
 		}
 
 		public void Initialize()
 		{
+			// Cheats exist in the Editor and Development builds. Release player builds only get
+			// them when the edition config explicitly allows it.
+			bool isDevelopmentContext = UnityEngine.Application.isEditor || UnityEngine.Debug.isDebugBuild;
+
+			if (!isDevelopmentContext && !(_editionService?.AllowCheatsInReleaseBuilds ?? false))
+			{
+				return;
+			}
+
 			CheatSettings settings = Resources.Load<CheatSettings>(SettingsResourcePath);
 			if (settings == null)
 			{
